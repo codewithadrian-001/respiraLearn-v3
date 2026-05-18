@@ -55,6 +55,16 @@
         .btn-primary { background-color: var(--brand-green); color: white; border: none; padding: 16px; border-radius: 16px; font-size: 16px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3); }
         .btn-outline { background-color: transparent; color: white; border: 1px solid rgba(255,255,255,0.2); padding: 16px; border-radius: 16px; font-size: 16px; font-weight: 700; cursor: pointer; text-align: center; }
 
+        /* --- CUSTOM MODAL --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 10005; opacity: 1; transition: opacity 0.3s ease; }
+        .modal-overlay.hidden { opacity: 0; pointer-events: none; }
+        .modal-content { background: var(--card-bg); width: 90%; max-width: 400px; border-radius: 24px; padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); transform: translateY(0); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); color: var(--text-main); }
+        .modal-overlay.hidden .modal-content { transform: translateY(50px); }
+        .modal-input { width: 100%; padding: 16px; border-radius: 12px; border: 2px solid var(--border-color); background: var(--bg-color); color: var(--text-main); font-size: 16px; font-weight: 700; font-family: 'Nunito', sans-serif; margin-bottom: 5px; outline: none; transition: border-color 0.3s; }
+        .modal-input:focus { border-color: var(--brand-green); }
+        .modal-error { color: var(--red-alert); font-size: 13px; font-weight: 700; margin-bottom: 20px; display: none; }
+        .modal-actions { display: flex; gap: 15px; margin-top: 20px; }
+
         /* --- APP STRUCTURE & STANDARD VIEWS --- */
         .app-screen { background-color: var(--bg-color); width: 100%; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
         .app-header { padding: 20px 24px 10px 24px; display: flex; align-items: center; justify-content: space-between; z-index: 2; }
@@ -196,6 +206,21 @@
         <div style="font-size: 18px; font-weight: 700;">Initializing RespiraLearn...</div>
     </div>
 
+    <div id="login-modal-overlay" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 10px; font-size: 22px; font-weight: 800;">Welcome back</h3>
+            <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px; font-weight: 600;">Please enter your registration username to proceed.</p>
+            
+            <input type="text" id="username-input" class="modal-input" placeholder="Your Name (Min 3 letters)" autocomplete="off">
+            <div class="modal-error" id="modal-error-msg">Name must be at least 3 characters long.</div>
+            
+            <div class="modal-actions">
+                <button class="btn-outline" style="flex:1; border-color: var(--border-color); color: var(--text-muted);" onclick="closeLoginModal()">Cancel</button>
+                <button class="btn-primary" style="flex:1; justify-content: center;" onclick="submitLogin()">Login</button>
+            </div>
+        </div>
+    </div>
+
     <div id="welcome-screen" class="welcome-screen">
         <div class="welcome-header">
             <div class="welcome-logo-text"><i class="fa-solid fa-lungs" style="color:#22C55E"></i> RespiraLearn</div>
@@ -203,7 +228,7 @@
         </div>
         <div class="welcome-hero-image"><i class="fa-solid fa-lungs"></i></div>
         <div class="welcome-actions">
-            <button class="btn-outline" onclick="handleLogin()">Login</button>
+            <button class="btn-outline" onclick="openLoginModal()">Login</button>
         </div>
     </div>
 
@@ -435,7 +460,7 @@
         }, 1500); 
     });
 
-    // --- 1. CORE LOGIC ---
+    // --- 1. CORE LOGIC & CUSTOM LOGIN MODAL ---
     let isDarkMode = false;
     let currentGlobalLungScore = 85; 
     
@@ -447,11 +472,31 @@
         simulateAQI('moderate'); 
     }
 
-    function handleLogin() {
-        let user = prompt("Enter registration username (Min 3 letters):");
-        if (user && user.trim().length >= 3) { startApp(user.trim()); } 
-        else if (user !== null) { alert("Registration Restricted: Only 3 letters and up can proceed."); }
+    function openLoginModal() {
+        document.getElementById('login-modal-overlay').classList.remove('hidden');
+        document.getElementById('modal-error-msg').style.display = 'none';
+        document.getElementById('username-input').value = '';
+        setTimeout(() => { document.getElementById('username-input').focus(); }, 100);
     }
+
+    function closeLoginModal() {
+        document.getElementById('login-modal-overlay').classList.add('hidden');
+    }
+
+    function submitLogin() {
+        const user = document.getElementById('username-input').value.trim();
+        if (user.length >= 3) {
+            closeLoginModal();
+            startApp(user);
+        } else {
+            document.getElementById('modal-error-msg').style.display = 'block';
+        }
+    }
+
+    // Submit on Enter Key
+    document.getElementById('username-input').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') submitLogin();
+    });
 
     function toggleTheme() {
         const screen = document.getElementById("app-screen");
@@ -673,7 +718,7 @@
             if(Math.random() > 0.3 && depth > 1) buildFractalTree(endX, endY, endZ, angleZ + (Math.random()-0.5), angleX + 0.6, scale * 0.6, depth - 1, isVesselType);
         }
 
-        // --- NEW: Mouth / Oral Cavity ---
+        // --- Mouth / Oral Cavity ---
         const mouthGeo = new THREE.SphereGeometry(0.5, 32, 16);
         const mouthMat = new THREE.MeshStandardMaterial({color: 0x551111, transparent:true, opacity:0.95});
         const mouth = new THREE.Mesh(mouthGeo, mouthMat);
@@ -723,7 +768,7 @@
         torso.scale.set(1, 1, 0.6); torso.position.set(0, 0.5, 0); systemGroup.add(torso);
         systemGroup.add(bloodGroup);
 
-        // --- UPDATED Airflow Particles ---
+        // --- Airflow Particles ---
         particleGeo = new THREE.BufferGeometry();
         const pCount = 600; const pPos = new Float32Array(pCount * 3); const pSpeed = new Float32Array(pCount);
         for(let i=0; i<pCount; i++) {
@@ -784,7 +829,7 @@
             
             lungGroup.scale.set(1 + Math.sin(time*0.8)*0.03, 1 + Math.sin(time*0.8)*0.02, 1 + Math.sin(time*0.8)*0.04);
             
-            // --- UPDATED PARTICLE FLOW (Through Mouth) ---
+            // --- PARTICLE FLOW (Through Mouth) ---
             const positions = particleGeo.attributes.position.array;
             const speeds = particleGeo.attributes.speed.array;
             const isExhaling = Math.cos(time*0.8) < 0;
